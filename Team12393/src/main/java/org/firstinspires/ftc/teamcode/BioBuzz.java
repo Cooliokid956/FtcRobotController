@@ -14,24 +14,27 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 @TeleOp
 public class BioBuzz extends OpMode {
+
+    // ---- Shooter constants ----
+    private static final double LAUNCH_TICKS_PER_REV = 28;      // bare 6000 rpm motor
+    private static final double LAUNCH_TARGET_RPM = 3200;       // tune this on the field
+    private static final double LAUNCH_TARGET_TPS = LAUNCH_TARGET_RPM / 60.0 * LAUNCH_TICKS_PER_REV; // ~1493
+    private static final double LAUNCH_TOLERANCE_TPS = 50;      // "up to speed" window (~107 rpm)
+    private static final double SIM_INTAKE_POWER = 0.2;  // shooter intake speed while intaking
+    private static final double SIM_BACKUP_TIME = 0.1;   // was 0.5
+    private static final double SIM_BACKUP_POWER = 0.4;  // was 0.5
+    private final ElapsedTime shootTimer = new ElapsedTime();
+    private enum ShootState { IDLE, SPIN_UP, FEED }
+    private ShootState shootState = ShootState.IDLE;
+
+    // --- Lift Constants ---
     private static final int LIFT_TOP = 677;               // single source of truth for the top position
     private static final double LIFTED_DRIVE_SCALE = 0.4;  // 40% drive speed while lifted
-    private boolean liftUp = false;
-    private boolean openBasket = false;
-    private boolean lastLeftBumper = false;
-    private boolean lastgamepadY = false;
-    private boolean homing = false;
+    private boolean liftUp, openBasket, lastLeftBumper, lastgamepadY, homing; // all default to false
     private final ElapsedTime homeTimer = new ElapsedTime();
-    private DcMotorEx backRightMotor;
-    private DcMotorEx backLeftMotor;
-    private DcMotorEx frontRightMotor;
-    private DcMotorEx frontLeftMotor;
-    private DcMotorEx intakeMotor;
-    private DcMotorEx launchMotor;
-    private DcMotorEx liftMotor;
-    private DcMotorEx shooterIntakeMotor;
-    private CRServo leftServo;
-    private CRServo rightServo;
+    private DcMotorEx frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor;
+    private DcMotorEx intakeMotor, shooterIntakeMotor, launchMotor, liftMotor;
+    private CRServo leftServo, rightServo;
     private Servo basketServo;
 
 
@@ -51,6 +54,8 @@ public class BioBuzz extends OpMode {
         basketServo = hardwareMap.get(Servo.class, "bs");
 
         basketServo.setPosition(0.5);
+
+        shooterIntakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         leftServo.setDirection(DcMotorSimple.Direction.REVERSE);
         frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -82,11 +87,9 @@ public class BioBuzz extends OpMode {
         if (gamepad1.right_bumper){
             leftServo.setPower(1);
             rightServo.setPower(1);
-            intakeMotor.setPower(1);
         } else {
             leftServo.setPower(0);
             rightServo.setPower(0);
-            intakeMotor.setPower(0);
         }
 
         //Lift Mechanism
@@ -138,8 +141,52 @@ public class BioBuzz extends OpMode {
 
 
         //Shooter Mechanism
-        shooterIntakeMotor.setPower(gamepad1.right_trigger >= 0.25 ? 1 : 0);
-        launchMotor.setPower(gamepad1.left_trigger >= 0.25 ? 1 : 0);
+        boolean shootPressed = gamepad1.right_trigger >= 0.25;
+
+        switch (shootState) {
+            case IDLE:
+                launchMotor.setVelocity(0);
+                shooterIntakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                shooterIntakeMotor.setPower(gamepad1.right_bumper ? SIM_INTAKE_POWER : 0);
+                intakeMotor.setPower(gamepad1.right_bumper ? 1 : 0);
+
+                if (shootPressed) {
+                    launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                    launchMotor.setVelocity(LAUNCH_TARGET_TPS);
+
+                    shootTimer.reset();   // starts the 0.5 s backup clock
+
+                    shootState = ShootState.SPIN_UP;
+                }
+                break;
+
+            case SPIN_UP:
+                launchMotor.setVelocity(LAUNCH_TARGET_TPS);
+                intakeMotor.setPower(1);
+
+                boolean backedUp = shootTimer.seconds() >= SIM_BACKUP_TIME;
+                boolean atSpeed = Math.abs(launchMotor.getVelocity() - LAUNCH_TARGET_TPS) <= LAUNCH_TOLERANCE_TPS;
+
+                // Reverse for 0.5 s, then stop and hold until the wheel is up to speed
+                shooterIntakeMotor.setPower(backedUp ? 0 : -SIM_BACKUP_POWER);
+
+                if (!shootPressed) {
+                    shootState = ShootState.IDLE;
+                } else if (backedUp && atSpeed) {
+                    shooterIntakeMotor.setPower(1);
+                    shootState = ShootState.FEED;
+                }
+                break;
+
+            case FEED:
+                launchMotor.setVelocity(LAUNCH_TARGET_TPS);
+                shooterIntakeMotor.setPower(.75);
+
+                if (!shootPressed) {
+                    shootState = ShootState.IDLE;   // IDLE stops both motors next loop
+                }
+                break;
+        }
 
         double
                 y = gamepad1.left_stick_y,
@@ -167,9 +214,10 @@ public class BioBuzz extends OpMode {
         telemetry.addData("BackLeftMotor", backLeftPower);
         telemetry.addData("backRightPower", backRightPower);
 
+        telemetry.addData("Shoot State", shootState);
+        telemetry.addData("Launch RPM", launchMotor.getVelocity() / LAUNCH_TICKS_PER_REV * 60.0);
+
         telemetry.addData("open basket", openBasket);
-        telemetry.addData("shooting", launchMotor.getPower());
-        // Lift / homing diagnostics
         telemetry.addData("Lift Position", liftMotor.getCurrentPosition());
         telemetry.addData("Lift Velocity", liftMotor.getVelocity());
         telemetry.addData("Lift Power", liftMotor.getPower());
