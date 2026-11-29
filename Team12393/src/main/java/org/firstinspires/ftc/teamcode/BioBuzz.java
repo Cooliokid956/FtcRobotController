@@ -17,7 +17,7 @@ public class BioBuzz extends OpMode {
 
     // ---- Shooter constants ----
     private static final double LAUNCH_TICKS_PER_REV = 28;      // bare 6000 rpm motor
-    private static final double LAUNCH_TARGET_RPM = 3200;       // tune this on the field
+    private static final double LAUNCH_TARGET_RPM = 4000;       // tune this on the field
     private static final double LAUNCH_TARGET_TPS = LAUNCH_TARGET_RPM / 60.0 * LAUNCH_TICKS_PER_REV; // ~1493
     private static final double LAUNCH_TOLERANCE_TPS = 50;      // "up to speed" window (~107 rpm)
     private static final double SIM_INTAKE_POWER = 0.2;  // shooter intake speed while intaking
@@ -30,12 +30,12 @@ public class BioBuzz extends OpMode {
     // --- Lift Constants ---
     private static final int LIFT_TOP = 677;               // single source of truth for the top position
     private static final double LIFTED_DRIVE_SCALE = 0.4;  // 40% drive speed while lifted
-    private boolean liftUp, openBasket, lastLeftBumper, lastgamepadY, homing; // all default to false
+    private boolean liftUp, openBasket, lastLeftBumper, lastgamepadY, homing, flowerOut, lastgamepadX; // all default to false
     private final ElapsedTime homeTimer = new ElapsedTime();
     private DcMotorEx frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor;
     private DcMotorEx intakeMotor, shooterIntakeMotor, launchMotor, liftMotor;
     private CRServo leftServo, rightServo;
-    private Servo basketServo;
+    private Servo basketServo, flowerServo;
 
 
     @Override
@@ -52,8 +52,10 @@ public class BioBuzz extends OpMode {
         leftServo = hardwareMap.get(CRServo.class, "ls");
         rightServo = hardwareMap.get(CRServo.class, "rs");
         basketServo = hardwareMap.get(Servo.class, "bs");
+        flowerServo = hardwareMap.get(Servo.class, "fs");
 
         basketServo.setPosition(0.5);
+        flowerServo.setPosition(0);
 
         shooterIntakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
@@ -92,6 +94,14 @@ public class BioBuzz extends OpMode {
             rightServo.setPower(0);
         }
 
+        boolean gamepadX = gamepad1.x;
+
+        if (gamepadX && !lastgamepadX) {
+            flowerOut = !flowerOut;
+        }
+        lastgamepadX = gamepadX;
+
+        flowerServo.setPosition(flowerOut ? 1 : 0);
         //Lift Mechanism
         boolean leftBumper = gamepad1.left_bumper;
 
