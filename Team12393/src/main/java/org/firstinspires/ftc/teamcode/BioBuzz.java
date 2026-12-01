@@ -17,7 +17,7 @@ public class BioBuzz extends OpMode {
 
     // ---- Shooter constants ----
     private static final double LAUNCH_TICKS_PER_REV = 28;      // bare 6000 rpm motor
-    private static final double LAUNCH_TARGET_RPM = 4000;       // tune this on the field
+    private static final double LAUNCH_TARGET_RPM = 3800;       // tune this on the field
     private static final double LAUNCH_TARGET_TPS = LAUNCH_TARGET_RPM / 60.0 * LAUNCH_TICKS_PER_REV; // ~1493
     private static final double LAUNCH_TOLERANCE_TPS = 50;      // "up to speed" window (~107 rpm)
     private static final double SIM_INTAKE_POWER = 0.2;  // shooter intake speed while intaking
@@ -190,7 +190,7 @@ public class BioBuzz extends OpMode {
 
             case FEED:
                 launchMotor.setVelocity(LAUNCH_TARGET_TPS);
-                shooterIntakeMotor.setPower(.75);
+                shooterIntakeMotor.setPower(1);
 
                 if (!shootPressed) {
                     shootState = ShootState.IDLE;   // IDLE stops both motors next loop
