@@ -16,15 +16,16 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 public class BioBuzz extends OpMode {
 
     // ---- Shooter constants ----
-    private static final double LAUNCH_TICKS_PER_REV = 28;      // bare 6000 rpm motor
-    private static final double LAUNCH_TARGET_RPM = 3800;       // tune this on the field
-    private static final double LAUNCH_TARGET_TPS = LAUNCH_TARGET_RPM / 60.0 * LAUNCH_TICKS_PER_REV; // ~1493
-    private static final double LAUNCH_TOLERANCE_TPS = 50;      // "up to speed" window (~107 rpm)
-    private static final double SIM_INTAKE_POWER = 0.2;  // shooter intake speed while intaking
-    private static final double SIM_BACKUP_TIME = 0.1;   // was 0.5
-    private static final double SIM_BACKUP_POWER = 0.4;  // was 0.5
+    private static final double LAUNCH_TICKS_PER_REV = 28;
+    private static final double LAUNCH_TARGET_RPM = 3600;
+    private static final double LAUNCH_TARGET_TPS = LAUNCH_TARGET_RPM / 60.0 * LAUNCH_TICKS_PER_REV;
+    private static final double LAUNCH_TOLERANCE_TPS = 50;    // resume feeding once velocity is within this of target
+    private static final double LAUNCH_DROP_TPS = 150;        // pause feeding if velocity falls this far below target
+    private static final double SIM_INTAKE_POWER = 0.2;
+    private static final double SIM_BACKUP_TIME = 0.1;
+    private static final double SIM_BACKUP_POWER = 0.4;
     private final ElapsedTime shootTimer = new ElapsedTime();
-    private enum ShootState { IDLE, SPIN_UP, FEED }
+    private enum ShootState { IDLE, SPIN_UP, FEED, RECOVER }
     private ShootState shootState = ShootState.IDLE;
 
     // --- Lift Constants ---
@@ -152,6 +153,9 @@ public class BioBuzz extends OpMode {
 
         //Shooter Mechanism
         boolean shootPressed = gamepad1.right_trigger >= 0.25;
+        double launchVelocity = launchMotor.getVelocity();
+        // One-sided check: overshooting the target never blocks the feed
+        boolean atSpeed = launchVelocity >= LAUNCH_TARGET_TPS - LAUNCH_TOLERANCE_TPS;
 
         switch (shootState) {
             case IDLE:
@@ -163,9 +167,7 @@ public class BioBuzz extends OpMode {
                 if (shootPressed) {
                     launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
                     launchMotor.setVelocity(LAUNCH_TARGET_TPS);
-
-                    shootTimer.reset();   // starts the 0.5 s backup clock
-
+                    shootTimer.reset();
                     shootState = ShootState.SPIN_UP;
                 }
                 break;
@@ -175,9 +177,6 @@ public class BioBuzz extends OpMode {
                 intakeMotor.setPower(1);
 
                 boolean backedUp = shootTimer.seconds() >= SIM_BACKUP_TIME;
-                boolean atSpeed = Math.abs(launchMotor.getVelocity() - LAUNCH_TARGET_TPS) <= LAUNCH_TOLERANCE_TPS;
-
-                // Reverse for 0.5 s, then stop and hold until the wheel is up to speed
                 shooterIntakeMotor.setPower(backedUp ? 0 : -SIM_BACKUP_POWER);
 
                 if (!shootPressed) {
@@ -190,10 +189,27 @@ public class BioBuzz extends OpMode {
 
             case FEED:
                 launchMotor.setVelocity(LAUNCH_TARGET_TPS);
-                shooterIntakeMotor.setPower(1);
 
                 if (!shootPressed) {
-                    shootState = ShootState.IDLE;   // IDLE stops both motors next loop
+                    shootState = ShootState.IDLE;
+                } else if (launchVelocity < LAUNCH_TARGET_TPS - LAUNCH_DROP_TPS) {
+                    // Wheel bogged down from a shot: stop feeding and wait for it to recover
+                    shooterIntakeMotor.setPower(0);
+                    shootState = ShootState.RECOVER;
+                } else {
+                    shooterIntakeMotor.setPower(1);
+                }
+                break;
+
+            case RECOVER:
+                launchMotor.setVelocity(LAUNCH_TARGET_TPS);
+                shooterIntakeMotor.setPower(0);   // BRAKE zero-power behavior holds the next ball
+
+                if (!shootPressed) {
+                    shootState = ShootState.IDLE;
+                } else if (atSpeed) {
+                    shooterIntakeMotor.setPower(1);
+                    shootState = ShootState.FEED;
                 }
                 break;
         }
