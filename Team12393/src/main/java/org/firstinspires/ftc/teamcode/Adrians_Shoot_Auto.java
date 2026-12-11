@@ -8,8 +8,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-@Autonomous(name = "Adrians_Blue_Auto")
-public class Adrians_Blue_Auto extends LinearOpMode {
+@Autonomous(name = "Adrians_Shoot_Auto")
+public class Adrians_Shoot_Auto extends LinearOpMode {
 
     // ---- Shooter constants (same as BioBuzz TeleOp) ----
     private static final double LAUNCH_TICKS_PER_REV = 28;
@@ -49,7 +49,7 @@ public class Adrians_Blue_Auto extends LinearOpMode {
         moveBackward(1000);
         moveRight(1200);
         moveBackward(3500);
-        moveRight(500);
+        moveRight(1000);
 
         stopAll();
     }

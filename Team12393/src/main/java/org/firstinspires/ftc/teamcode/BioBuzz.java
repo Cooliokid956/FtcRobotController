@@ -161,8 +161,16 @@ public class BioBuzz extends OpMode {
             case IDLE:
                 launchMotor.setVelocity(0);
                 shooterIntakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-                shooterIntakeMotor.setPower(gamepad1.right_bumper ? SIM_INTAKE_POWER : 0);
-                intakeMotor.setPower(gamepad1.right_bumper ? 1 : 0);
+                if (gamepad1.right_bumper) {
+                    shooterIntakeMotor.setPower(SIM_INTAKE_POWER);
+                    intakeMotor.setPower(1);
+                } else if (gamepad1.dpad_left) {
+                    shooterIntakeMotor.setPower(-SIM_INTAKE_POWER);
+                    intakeMotor.setPower(-1);
+                } else {
+                    shooterIntakeMotor.setPower(0);
+                    intakeMotor.setPower(0);
+                }
 
                 if (shootPressed) {
                     launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
