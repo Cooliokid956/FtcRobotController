@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
 @Autonomous
-public class Adrians_Blue_Close_Auto extends LinearOpMode {
+public class Adrians_Red_Auto extends LinearOpMode {
     private DcMotorEx frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor, reversed_outtake_Motor, outtake_Motor, intake_Motor;
     //     private CRServo Is, rs;, trigger;
     private Servo trigger;
@@ -195,13 +195,13 @@ public class Adrians_Blue_Close_Auto extends LinearOpMode {
         pause(1000);
         trigger.setPosition(1);
         pause(500);
-        getToPosition(cylinder);
-        pause(200);
     }
 
     private void loadNext()
     {
         cylinder.setTargetPosition(cylinderPosition += 96);
+        getToPosition(cylinder);
+        pause(200);
         getToPosition(cylinder);
         pause(200);
     }
